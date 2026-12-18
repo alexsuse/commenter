@@ -42,3 +42,43 @@ test('formats', () => {
   const json = JSON.parse(C.formatEntries(res.entries, { format: 'json', columns: ['text'] }));
   assert.deepEqual(json[0], { text: 'brown fox' });
 });
+
+test('markdown document', () => {
+  const md = C.toMarkdown(res.entries.slice(0, 4), {}, 'paper');
+  assert.equal(
+    md,
+    [
+      '# paper: comments',
+      '**p. 1, l. 1**',
+      '> brown fox',
+      'Should be "red fox"?',
+      '- **Author:** Agreed, fix it.',
+      '**p. 1, l. 3**',
+      '> tedious',
+      '**p. 1, l. 4–5**',
+      '> many comments spread',
+      'Rephrase.  \nToo long.',
+      '**p. 1, l. 6**',
+      'General: add a figure here.',
+    ].join('\n\n') + '\n',
+  );
+  // Follows the line-number and text options.
+  const printed = C.toMarkdown(res.entries.slice(4), { lineMode: 'printed' }, 'paper');
+  assert.match(printed, /\*\*p\. 2\*\*\n\n> short remark/);
+  assert.match(C.toMarkdown(res.entries.slice(2, 3), { dehyphenate: false }), /^# comments\n\n.*\n\n> many com- ments spread/);
+});
+
+test('html for Google Docs escapes PDF text and keeps line breaks', () => {
+  const html = C.toHtml(res.entries.slice(0, 3), {}, 'a <b> & c');
+  assert.match(html, /^<h1>a &lt;b&gt; &amp; c: comments<\/h1>/);
+  assert.match(html, /<p><b>p\. 1, l\. 1<\/b><\/p>\n<blockquote><i>“brown fox”<\/i><\/blockquote>\n<p>Should be &quot;red fox&quot;\?<\/p>/);
+  assert.match(html, /<ul><li><b>Author:<\/b> Agreed, fix it\.<\/li><\/ul>/);
+  assert.match(html, /<p>Rephrase\.<br>Too long\.<\/p>/);
+  // No comment: no empty paragraph.
+  assert.match(html, /“tedious”<\/i><\/blockquote>\n<p><b>p\. 1, l\. 4–5/);
+  const evil = { ...res.entries[0], comment: '<img src=x onerror=alert(1)>', author: 'x', replies: [{ author: '<s>', comment: 'a&b' }] };
+  const out = C.toHtml([evil], {}, '');
+  assert.ok(!/<img|<s>/.test(out));
+  assert.match(out, /&lt;img src=x onerror=alert\(1\)&gt;/);
+  assert.match(out, /<b>&lt;s&gt;:<\/b> a&amp;b/);
+});
