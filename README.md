@@ -29,6 +29,11 @@ Everything runs locally; the file is never uploaded. pdf.js is loaded from jsDel
 
 Copy everything, copy one entry, or download. Untick entries to leave them out. Settings are remembered.
 
+Whatever the format, two buttons export the ticked entries as a document (heading, then each entry's page and line, highlighted text as a quote, comment and replies), following the line-number and text options:
+
+- **Download .md**: saves `<pdf name>-comments.md`
+- **Copy for Google Docs**: copies the document as formatted text and opens a new Google Doc ([docs.new](https://docs.new)); paste with Ctrl+V. No Google sign-in is involved.
+
 ## Development
 
 ```

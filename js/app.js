@@ -178,18 +178,19 @@
       : '<li class="empty">No annotations match. The PDF may have no highlights or notes, or they may be flattened into the page.</li>';
 
     const chosen = shown.filter((e) => !excluded.has(e.id));
+    $('downloadMd').disabled = $('copyGdocs').disabled = !chosen.length;
     $('output').value = C.formatEntries(chosen, opts);
   }
 
   // ---------------------------------------------------------------- actions
 
   let toastTimer;
-  function toast(msg) {
+  function toast(msg, ms = 1600) {
     const t = $('toast');
     t.textContent = msg;
     t.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.remove('show'), 1600);
+    toastTimer = setTimeout(() => t.classList.remove('show'), ms);
   }
 
   async function copyText(text) {
@@ -208,16 +209,74 @@
 
   $('copy').addEventListener('click', () => copyText($('output').value));
 
+  function saveFile(text, type, name) {
+    const blob = new Blob([text], { type: type + ';charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
   $('download').addEventListener('click', () => {
     const opts = currentOpts();
     const ext = EXT[opts.format] || (prefs.format === 'preset:markdown' ? 'md' : 'txt');
     const type = opts.format === 'json' ? 'application/json' : 'text/plain';
-    const blob = new Blob([$('output').value], { type: type + ';charset=utf-8' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `${fileName}-comments.${ext}`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    saveFile($('output').value, type, `${fileName}-comments.${ext}`);
+  });
+
+  /** Ticked entries among those shown, as exported. */
+  const chosenEntries = () => visibleEntries().filter((e) => !excluded.has(e.id));
+
+  $('downloadMd').addEventListener('click', () => {
+    saveFile(C.toMarkdown(chosenEntries(), currentOpts(), fileName), 'text/markdown', `${fileName}-comments.md`);
+  });
+
+  /** Put rich text on the clipboard; true on success. */
+  async function copyRich(html, text) {
+    const doc = `<meta charset="utf-8">${html}`;
+    try {
+      await navigator.clipboard.write([
+        new ClipboardItem({
+          'text/html': new Blob([doc], { type: 'text/html' }),
+          'text/plain': new Blob([text], { type: 'text/plain' }),
+        }),
+      ]);
+      return true;
+    } catch (_) {
+      // Older browsers: copy a selected, rendered copy of the HTML.
+      const box = document.createElement('div');
+      box.contentEditable = 'true';
+      box.innerHTML = html; // PDF-derived text is escaped by Commenter.toHtml
+      box.style.cssText = 'position:fixed;left:-10000px;top:0;white-space:normal;';
+      document.body.appendChild(box);
+      const range = document.createRange();
+      range.selectNodeContents(box);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      let ok = false;
+      try {
+        ok = document.execCommand('copy');
+      } catch (_) {
+        /* ignore */
+      }
+      sel.removeAllRanges();
+      box.remove();
+      return ok;
+    }
+  }
+
+  $('copyGdocs').addEventListener('click', async () => {
+    const chosen = chosenEntries();
+    const opts = currentOpts();
+    const ok = await copyRich(C.toHtml(chosen, opts, fileName), C.toMarkdown(chosen, opts, fileName));
+    if (!ok) {
+      toast('Could not copy. Use Download .md instead.');
+      return;
+    }
+    window.open('https://docs.new', '_blank', 'noopener');
+    toast('Copied. Paste into the new Google Doc (Ctrl+V)', 4000);
   });
 
   $('list').addEventListener('click', (ev) => {

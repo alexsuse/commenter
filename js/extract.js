@@ -581,10 +581,91 @@
     }
   }
 
+  // ---------------------------------------------------------------------------
+  // Documents: Markdown file and rich text (HTML) for pasting into Google Docs
+
+  /** The parts shown for one entry; empty parts are dropped by the renderers. */
+  function documentEntry(entry, opts) {
+    const f = fields(entry, opts);
+    return {
+      location: `p. ${f.page}${f.line ? `, l. ${f.line}` : ''}`,
+      text: f.text,
+      comment: entry.comment || '',
+      replies: entry.replies.filter((r) => r.comment).map((r) => ({ author: r.author || '', comment: r.comment })),
+    };
+  }
+
+  /** Paragraphs of a multi-line value: split on blank lines, keep single line breaks. */
+  function paragraphs(s) {
+    return String(s)
+      .replace(/\r\n?/g, '\n')
+      .split(/\n[ \t]*\n+/)
+      .map((p) => p.split('\n').map((l) => l.trim()).filter(Boolean))
+      .filter((lines) => lines.length);
+  }
+
+  /**
+   * Markdown document: `# <title>: comments`, then for each entry its bold
+   * location, the highlighted text as a blockquote, the comment and replies.
+   */
+  function toMarkdown(entries, opts = {}, title = '') {
+    const hard = (lines) => lines.join('  \n'); // trailing double space: a line break
+    const out = [`# ${title ? title + ': ' : ''}comments`];
+    for (const e of entries) {
+      const d = documentEntry(e, opts);
+      const parts = [`**${d.location}**`];
+      if (d.text) parts.push('> ' + d.text.replace(/\n/g, '\n> '));
+      for (const p of paragraphs(d.comment)) parts.push(hard(p));
+      if (d.replies.length) {
+        parts.push(
+          d.replies
+            .map((r) => {
+              // Continuation lines are indented to stay inside the list item.
+              const body = paragraphs(r.comment)
+                .map((p) => p.join('  \n  '))
+                .join('\n\n  ');
+              return `- ${r.author ? `**${r.author}:** ` : ''}${body}`;
+            })
+            .join('\n'),
+        );
+      }
+      out.push(parts.join('\n\n'));
+    }
+    return out.join('\n\n') + '\n';
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  }
+
+  /** Simple HTML with the same structure as toMarkdown, for the clipboard. */
+  function toHtml(entries, opts = {}, title = '') {
+    const lines = (p) => p.map(escapeHtml).join('<br>');
+    const out = [`<h1>${escapeHtml(`${title ? title + ': ' : ''}comments`)}</h1>`];
+    for (const e of entries) {
+      const d = documentEntry(e, opts);
+      out.push(`<p><b>${escapeHtml(d.location)}</b></p>`);
+      if (d.text) out.push(`<blockquote><i>“${escapeHtml(d.text)}”</i></blockquote>`);
+      for (const p of paragraphs(d.comment)) out.push(`<p>${lines(p)}</p>`);
+      if (d.replies.length) {
+        out.push(
+          '<ul>' +
+            d.replies
+              .map((r) => `<li>${r.author ? `<b>${escapeHtml(r.author)}:</b> ` : ''}${paragraphs(r.comment).map(lines).join('<br>')}</li>`)
+              .join('') +
+            '</ul>',
+        );
+      }
+    }
+    return out.join('\n');
+  }
+
   const api = {
     extractAnnotations,
     formatEntries,
     fields,
+    toMarkdown,
+    toHtml,
     COLUMNS,
     TEMPLATE_PRESETS,
     _internal: { buildLines, detectPrintedNumbers, joinSegments, selectByWords, selectByChars, parsePdfDate },
