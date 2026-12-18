@@ -1,0 +1,13 @@
+{
+  "name": "commenter",
+  "private": true,
+  "description": "Extract highlighted text and comments from PDF annotations, in the browser.",
+  "scripts": {
+    "test": "node --test tests/extract.test.mjs",
+    "fixture": "node tests/make-fixture.mjs"
+  },
+  "devDependencies": {
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "6.5.438"
+  }
+}

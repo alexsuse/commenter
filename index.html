@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Commenter: extract PDF comments</title>
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <img src="assets/icon.svg" alt="" width="28" height="28">
+    <h1>Commenter</h1>
+    <p class="tagline">Extract highlights and comments from a PDF. Files stay in your browser and are never uploaded.</p>
+  </header>
+
+  <main>
+    <label id="drop" class="drop" for="file">
+      <input id="file" type="file" accept="application/pdf,.pdf" hidden>
+      <span class="drop-title">Drop a PDF here or <u>choose a file</u></span>
+      <span id="status" class="drop-sub">Highlights, underlines, strikeouts and sticky notes are read with their comments.</span>
+    </label>
+
+    <section id="workspace" hidden>
+      <div class="settings">
+        <label>Line numbers
+          <select id="lineMode">
+            <option value="auto">Auto (printed if present)</option>
+            <option value="page">Count per page</option>
+            <option value="document">Count across document</option>
+            <option value="printed">Printed only</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="wholeWords" checked> Snap to whole words</label>
+        <label class="check"><input type="checkbox" id="dehyphenate" checked> Join hyphenated words</label>
+        <label class="check"><input type="checkbox" id="onlyCommented"> Only entries with a comment</label>
+        <label class="check"><input type="checkbox" id="includeNotes" checked> Include sticky notes</label>
+      </div>
+
+      <div class="panes">
+        <section class="pane">
+          <div class="pane-head">
+            <h2>Annotations <span id="count" class="muted"></span></h2>
+            <div class="row-actions">
+              <button type="button" id="selectAll" class="link">All</button>
+              <button type="button" id="selectNone" class="link">None</button>
+            </div>
+          </div>
+          <ol id="list" class="list"></ol>
+        </section>
+
+        <section class="pane">
+          <div class="pane-head">
+            <h2>Export</h2>
+            <div class="row-actions">
+              <button type="button" id="copy" class="primary">Copy all</button>
+              <button type="button" id="download">Download</button>
+            </div>
+          </div>
+          <div class="export-opts">
+            <label>Format
+              <select id="format"></select>
+            </label>
+            <div id="templateOpts">
+              <label>Template
+                <textarea id="template" rows="2" spellcheck="false"></textarea>
+              </label>
+              <p class="hint">Placeholders: <code>{page}</code> <code>{line}</code> <code>{lineStart}</code> <code>{lineEnd}</code> <code>{text}</code> <code>{comment}</code> <code>{author}</code> <code>{date}</code> <code>{type}</code> <code>{replies}</code> <code>{n}</code>. Wrap a part in <code>[[ ]]</code> to drop it when a placeholder inside is empty.</p>
+              <label>Between entries
+                <select id="separator">
+                  <option value="\n\n">Blank line</option>
+                  <option value="\n">New line</option>
+                  <option value="\n---\n">--- line</option>
+                </select>
+              </label>
+            </div>
+            <fieldset id="columnOpts" hidden>
+              <legend>Columns</legend>
+              <div id="columns" class="columns"></div>
+            </fieldset>
+          </div>
+          <textarea id="output" class="output" readonly spellcheck="false"></textarea>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/extract.js"></script>
+  <script src="js/app.js"></script>
+  <script type="module">
+    // pdf.js runs on the main thread ("fake worker") so the page also works from file://.
+    const base = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/';
+    try {
+      const [lib, worker] = await Promise.all([
+        import(base + 'build/pdf.min.mjs'),
+        import(base + 'build/pdf.worker.min.mjs'),
+      ]);
+      globalThis.pdfjsWorker = worker;
+      window.CommenterApp.ready(lib, { standardFontDataUrl: base + 'standard_fonts/' });
+    } catch (err) {
+      window.CommenterApp.fail('Could not load the PDF reader (pdf.js). Check your internet connection.', err);
+    }
+  </script>
+</body>
+</html>
