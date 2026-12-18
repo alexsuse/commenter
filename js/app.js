@@ -156,7 +156,12 @@
     const isTemplate = opts.format === 'template';
     $('templateOpts').hidden = !isTemplate;
     $('columnOpts').hidden = isTemplate;
-    $('count').textContent = `(${shown.length - shown.filter((e) => excluded.has(e.id)).length} of ${shown.length} selected)`;
+    const skipped = prefs.onlyCommented
+      ? entries.filter((e) => (prefs.includeNotes || e.segments.words.length) && !e.comment && !e.replies.length).length
+      : 0;
+    $('count').textContent = `(${shown.length - shown.filter((e) => excluded.has(e.id)).length} of ${shown.length} selected${
+      skipped ? ` · ${skipped} hidden without comment` : ''
+    })`;
 
     $('list').innerHTML = shown.length
       ? shown

@@ -27,7 +27,7 @@ Everything runs locally; the file is never uploaded. pdf.js is loaded from jsDel
   Wrap a part in `[[ ]]` to drop it when a placeholder inside is empty.
 - Spreadsheet (TSV), CSV, Markdown table, JSON, with columns you choose
 
-Copy everything, copy one entry, or download. Untick entries to leave them out. Settings are remembered.
+Copy everything, copy one entry, or download. Untick entries to leave them out, or tick **Skip highlights without comments** in the Export panel. Settings are remembered.
 
 Whatever the format, two buttons export the ticked entries as a document (heading, then each entry's page and line, highlighted text as a quote, comment and replies), following the line-number and text options:
 
